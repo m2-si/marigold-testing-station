@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Marigold Testing Station</title>
+    <!-- Load Tailwind CSS for utility classes and basic responsiveness -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7fee7; /* Light sage background */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .game-container {
+            background-color: #ffffff;
+            border-radius: 20px;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+            max-width: 500px;
+            width: 100%;
+            padding: 30px;
+            text-align: center;
+            border: 4px solid #4ade80; /* Green border */
+        }
+
+        .plant-display {
+            min-height: 180px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            margin: 20px 0;
+            background-color: #ecfdf5; /* Very light green */
+            border-radius: 15px;
+            padding: 20px;
+            border: 2px solid #bbf7d0;
+        }
+
+        .plant-icon {
+            font-size: 8rem; /* Large icon size */
+            transition: transform 0.5s ease-in-out;
+            animation: pulse 2s infinite ease-in-out;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        /* Specific styling for the sun input slider and label */
+        #sunlightInput {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 10px;
+            background: #e2e8f0;
+            outline: none;
+            opacity: 0.7;
+            transition: opacity .2s;
+            border-radius: 5px;
+        }
+
+        #sunlightInput::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 25px;
+            height: 25px;
+            border-radius: 50%;
+            background: #f59e0b; /* Amber */
+            cursor: pointer;
+            box-shadow: 0 0 5px rgba(0, 0, 0, 0.2);
+            transition: transform 0.1s ease;
+        }
+
+        #sunlightInput::-webkit-slider-thumb:hover {
+            transform: scale(1.1);
+        }
+
+        .sun-setting-box {
+            background-color: #fffbeb; /* Light yellow background */
+            padding: 15px;
+            border-radius: 10px;
+            border: 2px solid #fcd34d;
+            transition: opacity 0.3s ease; /* Transition for locking effect */
+        }
+        
+        .status-message {
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin-top: 10px;
+            color: #16a34a; /* Green for success */
+        }
+
+        .status-message.dead {
+             color: #dc2626; /* Red for failure */
+        }
+
+        .status-message.slow {
+             color: #a16207; /* Brown/Orange for slow growth */
+        }
+
+        button {
+            transition: background-color 0.1s, transform 0.1s, box-shadow 0.1s;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+    </style>
+</head>
+<body>
+
+    <div class="game-container">
+        <h1 class="text-3xl font-extrabold text-green-700 mb-2">Plant Growth Simulator</h1>
+        <p class="text-gray-500 mb-4">Choose the daily sunlight level and see your seed grow over 7 days.</p>
+        
+        <div id="sunSettingBox" class="sun-setting-box mb-6">
+            <label for="sunlightInput" class="block text-lg font-semibold text-amber-600 mb-3">
+                <span class="text-xl">☀️</span> Sunlight Level: <span id="sunlightValue" class="font-bold">5</span> / 10
+            </label>
+            <input type="range" id="sunlightInput" min="0" max="10" value="5" class="w-full">
+            <p id="sunlightDescription" class="text-sm text-gray-700 mt-2 font-medium">Little Sun (Slow growth expected)</p>
+        </div>
+
+        <div class="plant-display">
+            <div id="plantIcon" class="plant-icon">🌰</div>
+            <p id="plantStatusText" class="status-message">A fresh seed awaits...</p>
+        </div>
+
+        <div class="flex justify-between items-center mt-6">
+            <p class="text-2xl font-bold text-gray-700">Day <span id="dayCount" class="text-green-600">1</span> / 7</p>
+            <button id="advanceDayBtn" class="bg-green-500 text-white font-bold py-3 px-6 rounded-full shadow-lg hover:bg-green-600 transition duration-150 ease-in-out disabled:opacity-50" onclick="advanceDay()">
+                Advance Day
+            </button>
+        </div>
+        
+        <div id="messageBox" class="mt-4 p-3 bg-red-100 text-red-700 rounded-lg hidden"></div>
+        <button id="resetBtn" class="bg-blue-500 text-white font-bold py-2 px-4 rounded-full mt-4 hover:bg-blue-600 hidden" onclick="resetGame()">
+            Start New Game
+        </button>
+    </div>
+
+    <script>
+        // --- Game Setup ---
+        let day = 1;
+        let sunlightLevel = 5; // Default to 5
+        let isGameOver = false;
+        
+        // Provided icons and their corresponding states
+        const PLANT_STAGES = {
+            SEED: '🌰',
+            SHOOT: '🌱',
+            SAPLING: '🍃',
+            WITHERED: '🍂',
+            FLOWER: '🌻'
+        };
+
+        // Growth logic based on sunlight level over 7 days
+        // Each array represents the plant state for days 1 through 7
+        const GROWTH_SCHEDULE = {
+            // 0-2: Full Shade (Withered and dies)
+            '0-2': [PLANT_STAGES.SEED, PLANT_STAGES.SEED, PLANT_STAGES.SHOOT, PLANT_STAGES.WITHERED, PLANT_STAGES.WITHERED, PLANT_STAGES.WITHERED, PLANT_STAGES.WITHERED],
+            // 3-5: Little Sun (Grows super slowly: shoot -> small sapling)
+            '3-5': [PLANT_STAGES.SEED, PLANT_STAGES.SEED, PLANT_STAGES.SEED, PLANT_STAGES.SHOOT, PLANT_STAGES.SAPLING, PLANT_STAGES.SAPLING, PLANT_STAGES.SAPLING],
+            // 6-8: Moderate Sun (Grows well: shoot -> sapling -> pretty flower)
+            '6-8': [PLANT_STAGES.SEED, PLANT_STAGES.SHOOT, PLANT_STAGES.SAPLING, PLANT_STAGES.FLOWER, PLANT_STAGES.FLOWER, PLANT_STAGES.FLOWER, PLANT_STAGES.FLOWER],
+            // 9-10: Full Sun (Died from burn: sprouts, leaves turn brown, then dies)
+            '9-10': [PLANT_STAGES.SEED, PLANT_STAGES.SHOOT, PLANT_STAGES.SHOOT, PLANT_STAGES.SHOOT, PLANT_STAGES.WITHERED, PLANT_STAGES.WITHERED, PLANT_STAGES.WITHERED]
+        };
+        
+        // --- DOM Elements ---
+        const dayCountEl = document.getElementById('dayCount');
+        const sunlightInputEl = document.getElementById('sunlightInput');
+        const sunlightValueEl = document.getElementById('sunlightValue');
+        const sunlightDescriptionEl = document.getElementById('sunlightDescription');
+        const plantIconEl = document.getElementById('plantIcon');
+        const plantStatusTextEl = document.getElementById('plantStatusText');
+        const advanceDayBtn = document.getElementById('advanceDayBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const messageBoxEl = document.getElementById('messageBox');
+        const sunSettingBoxEl = document.getElementById('sunSettingBox'); // New reference for the container
+
+        /**
+         * Determines the correct growth schedule key based on the sunlight level.
+         * @param {number} level - The chosen sunlight level (0-10).
+         * @returns {string} The key for the GROWTH_SCHEDULE object.
+         */
+        function getScheduleKey(level) {
+            if (level >= 0 && level <= 2) return '0-2';
+            if (level >= 3 && level <= 5) return '3-5';
+            if (level >= 6 && level <= 8) return '6-8';
+            if (level >= 9 && level <= 10) return '9-10';
+            return '6-8'; // Fallback
+        }
+
+        /**
+         * Updates the sunlight level display and description based on the slider value.
+         */
+        function updateSunlightDisplay() {
+            sunlightLevel = parseInt(sunlightInputEl.value, 10);
+            sunlightValueEl.textContent = sunlightLevel;
+
+            let description = '';
+            const key = getScheduleKey(sunlightLevel);
+
+            if (key === '0-2') {
+                description = "Full Shade (0-2): Very Little Sun/Full Shade.";
+            } else if (key === '3-5') {
+                description = "Little Sun (3-5): Some Sun/Some Shade.";
+            } else if (key === '6-8') {
+                description = "Moderate Sun (6-8): Moderate Sun/Late Afternoon Shade.";
+            } else if (key === '9-10') {
+                description = "Full Sun (9-10): Lots of Sun/No Shade.";
+            }
+
+            // Only update the description if the input is enabled (i.e., on Day 1)
+            if (!sunlightInputEl.disabled) {
+                 sunlightDescriptionEl.textContent = description;
+            }
+        }
+
+        /**
+         * Advances the game to the next day, updates the plant state, and checks for game end.
+         */
+        function advanceDay() {
+            if (isGameOver) {
+                showMessage("The experiment is over! Click 'Start New Game' to begin again.", 'error');
+                return;
+            }
+
+            // Get the current day's index (Day 1 is index 0)
+            const dayIndex = day - 1;
+            const scheduleKey = getScheduleKey(sunlightLevel);
+            const schedule = GROWTH_SCHEDULE[scheduleKey];
+
+            // Get the plant icon for the current day
+            const currentPlantStage = schedule[dayIndex];
+
+            // 1. Update Icon
+            plantIconEl.textContent = currentPlantStage;
+            
+            // 2. Update Status Text and Styles
+            let statusMessage = '';
+            plantStatusTextEl.className = 'status-message'; // Reset classes
+
+            if (currentPlantStage === PLANT_STAGES.FLOWER) {
+                statusMessage = "It's a beautiful marigold! Full bloom!";
+                plantStatusTextEl.classList.add('text-yellow-600');
+            } else if (currentPlantStage === PLANT_STAGES.SAPLING) {
+                statusMessage = "A healthy sapling! Steady growth.";
+            } else if (currentPlantStage === PLANT_STAGES.SHOOT) {
+                statusMessage = "Sprouting! There's hope!";
+                plantStatusTextEl.classList.add('text-green-500');
+            } else if (currentPlantStage === PLANT_STAGES.WITHERED) {
+                statusMessage = "Withered leaves... The conditions were too harsh.";
+                plantStatusTextEl.classList.add('dead');
+            } else { // SEED
+                statusMessage = "Still a seed. Waiting for the right moment.";
+            }
+            
+            plantStatusTextEl.textContent = statusMessage;
+            
+            // 3. Increment Day
+            day++;
+            dayCountEl.textContent = day - 1;
+
+            // Lock sunlight level after Day 1 (when day becomes 2)
+            if (day === 2) {
+                sunlightInputEl.disabled = true;
+                // Add visual lock effect and update description permanently
+                sunSettingBoxEl.classList.add('opacity-70', 'pointer-events-none');
+                sunlightDescriptionEl.textContent = sunlightDescriptionEl.textContent + " (Locked for the experiment)";
+            }
+
+            // 4. Check for Game Over (End of Day 7)
+            if (day > 7) {
+                isGameOver = true;
+                advanceDayBtn.disabled = true;
+                advanceDayBtn.textContent = 'Experiment Complete';
+                // Note: sunlightInputEl is already disabled from the Day 2 lock
+                resetBtn.classList.remove('hidden');
+                
+                // Final Outcome Message
+                let outcomeMessage = `**FINAL RESULT:** Day 7 has arrived. Your plant is a ${currentPlantStage}.`;
+                if (currentPlantStage === PLANT_STAGES.FLOWER) {
+                    outcomeMessage += " You achieved optimal growth! Congratulations!";
+                    showMessage(outcomeMessage, 'success');
+                } else if (currentPlantStage === PLANT_STAGES.SAPLING) {
+                    outcomeMessage += " It's a small but resilient sapling. Decent result!";
+                    showMessage(outcomeMessage, 'slow');
+                } else {
+                    outcomeMessage += " The plant died. Better luck with the sunlight next time.";
+                    showMessage(outcomeMessage, 'error');
+                }
+            } else {
+                showMessage(`Day ${day - 1} complete. Ready for Day ${day}!`, 'info');
+            }
+        }
+
+        /**
+         * Displays a temporary message in the message box.
+         * @param {string} message - The message content.
+         * @param {string} type - 'info', 'success', or 'error'.
+         */
+        function showMessage(message, type) {
+            messageBoxEl.textContent = message;
+            messageBoxEl.className = 'mt-4 p-3 rounded-lg'; // Reset classes
+            messageBoxEl.classList.remove('hidden');
+
+            if (type === 'error') {
+                messageBoxEl.classList.add('bg-red-100', 'text-red-700');
+            } else if (type === 'success') {
+                messageBoxEl.classList.add('bg-green-100', 'text-green-700');
+            } else { // info or slow
+                messageBoxEl.classList.add('bg-blue-100', 'text-blue-700');
+            }
+            
+            // Auto-hide messages after 3 seconds, unless it's the game over message
+            if (!isGameOver) {
+                setTimeout(() => {
+                    messageBoxEl.classList.add('hidden');
+                }, 3000);
+            }
+        }
+        
+        /**
+         * Resets the game state and UI to initial values.
+         */
+        function resetGame() {
+            day = 1;
+            isGameOver = false;
+            sunlightLevel = 5;
+
+            // Reset UI elements
+            dayCountEl.textContent = '1';
+            sunlightInputEl.value = '5';
+            sunlightInputEl.disabled = false; // Re-enable slider
+            advanceDayBtn.disabled = false;
+            advanceDayBtn.textContent = 'Advance Day';
+            plantIconEl.textContent = PLANT_STAGES.SEED;
+            plantStatusTextEl.textContent = "A fresh seed awaits...";
+            plantStatusTextEl.className = 'status-message'; // Reset status style
+
+            // Remove visual lock cues from the sun setting box
+            sunSettingBoxEl.classList.remove('opacity-70', 'pointer-events-none');
+
+            resetBtn.classList.add('hidden');
+            messageBoxEl.classList.add('hidden');
+
+            updateSunlightDisplay();
+            showMessage("Game reset! Choose your sunlight and start the experiment.", 'info');
+        }
+
+        // --- Event Listeners and Initial Setup ---
+        // This listener still works fine because it only updates the display as long as the input is NOT disabled.
+        sunlightInputEl.addEventListener('input', updateSunlightDisplay);
+        
+        // Initialize the game state when the page loads
+        document.addEventListener('DOMContentLoaded', () => {
+            resetGame(); // Calls updateSunlightDisplay as well
+        });
+        
+    </script>
+</body>
+</html>
